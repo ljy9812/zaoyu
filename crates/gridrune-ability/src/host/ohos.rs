@@ -118,7 +118,8 @@ pub fn start(ability: OpenHarmonyApp) -> Result<(), String> {
             let services = services::build(&ability, &grants, &cc.egui_ctx);
             let mut sheet = SheetApp::new(gridcraft_engine::Session::new(), services);
             load_prefs(&mut sheet, &directory);
-            sheet.backstage = Some(gridcraft_ui_egui::backstage::Backstage::new(gridcraft_ui_egui::backstage::Page::Home));
+            // No forced Backstage: `SheetApp::logic` opens a blank workbook when none is active,
+            // so cold start lands on a sheet instead of the File view.
             gridcraft_ui_egui::fonts::start_scan();
             SheetApp::setup_context_for_language(&cc.egui_ctx, sheet.ui.dark, sheet.ui.language);
             log::info!("Gridrune OpenHarmony workbench ready");
