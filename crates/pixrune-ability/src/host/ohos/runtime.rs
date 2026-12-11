@@ -87,6 +87,10 @@ pub(crate) fn start(ability: OpenHarmonyApp) -> Result<(), String> {
                 let services = services::build(&ability, &grants, &ctx, events, Some(cursor_pos), screen_pick, automation);
                 let mut app = PhotocraftApp::with_context(ctx.clone(), Session::new(), services);
                 app.background_jobs = true;
+                // OHOS has no OS title bar: keep the in-window title bar (File › Exit) that the
+                // unsaved-changes prompt hangs off. The pinned rev's equivalent of the old
+                // `custom_titlebar` is `Panels::menu_bar`, read in `ui_body` to draw it.
+                app.ui.panels.menu_bar = true;
                 if let Some(receiver) = monitor {
                     app.services.read_displays = Some(Arc::new(display::detect_async));
                     photocraft_ui_egui::monitor_status::pending(&mut app, receiver);
