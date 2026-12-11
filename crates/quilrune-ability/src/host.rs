@@ -115,6 +115,7 @@ impl eframe::App for App {
     }
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        mark_root_input_focused(ctx.viewport_id(), raw);
         self.app.raw_input_hook(ctx, raw);
     }
 
@@ -131,5 +132,39 @@ impl eframe::App for App {
 
     fn save(&mut self, _storage: &mut dyn eframe::Storage) {
         self.save_preferences();
+    }
+}
+
+/// Marks the root viewport's raw input as focused.
+///
+/// ArkUI only delivers input to the focused window, but egui-winit's `RawInput::focused` stays
+/// false on OHOS when the winit focus event arrives before the window is registered. Without it
+/// `Response::has_focus()` stays false and the editor never accepts canvas key events.
+fn mark_root_input_focused(viewport: egui::ViewportId, raw: &mut egui::RawInput) {
+    if viewport == egui::ViewportId::ROOT {
+        raw.focused = true;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// UT for `mark_root_input_focused`: the root viewport is focused, a child viewport is left
+    /// as the host reported it.
+    #[test]
+    fn root_viewport_marks_input_focused() {
+        let mut root = egui::RawInput { focused: false, ..Default::default() };
+        mark_root_input_focused(egui::ViewportId::ROOT, &mut root);
+        assert!(root.focused, "root viewport input is focused");
+
+        let child = egui::ViewportId(egui::Id::new("child"));
+        let mut unfocused = egui::RawInput { focused: false, ..Default::default() };
+        mark_root_input_focused(child, &mut unfocused);
+        assert!(!unfocused.focused, "an unfocused child viewport is not changed");
+
+        let mut focused = egui::RawInput { focused: true, ..Default::default() };
+        mark_root_input_focused(child, &mut focused);
+        assert!(focused.focused, "a focused child viewport keeps its state");
     }
 }
