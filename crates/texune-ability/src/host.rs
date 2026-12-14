@@ -2,6 +2,9 @@
 #![forbid(unsafe_code)]
 
 use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+
+use texturecraft_engine::Session;
 
 pub(super) fn start(ability: openharmony_ability::OpenHarmonyApp) -> Result<(), String> {
     install_logger();
@@ -12,17 +15,14 @@ pub(super) fn start(ability: openharmony_ability::OpenHarmonyApp) -> Result<(), 
         .ok_or("Ability did not provide an application data directory")?;
     std::fs::create_dir_all(&directory).map_err(|error| format!("Cannot create Texune data directory: {error}"))?;
 
-    let session = texturecraft_engine::sample_session(256, 64)
-        .or_else(|_| {
-            texturecraft_engine::Session::new_project(
-                "Untitled",
-                texturecraft_engine::geom::primitives::material_ball(),
-                "builtin:material_ball",
-                None,
-                256,
-            )
-        })
-        .map_err(|error| format!("Cannot create Texune initial session: {error}"))?;
+    // Start on the small built-in project at once. Baking the sample (256×64) here held the UI
+    // thread before its first frame and tripped the OpenHarmony ANR watchdog; a worker now bakes
+    // it, and the first frames adopt it unless the user has already opened or changed a project.
+    let session =
+        Session::new_project("Material Ball", texturecraft_engine::geom::primitives::material_ball(), "builtin:material_ball", None, 256)
+            .map_err(|error| format!("Cannot create Texune initial session: {error}"))?;
+    let initial_id = session.project_id;
+    let sample = spawn_sample_bake();
 
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Texune")
@@ -56,10 +56,30 @@ pub(super) fn start(ability: openharmony_ability::OpenHarmonyApp) -> Result<(), 
                 attribution: "Texune · 造隅。Based on TextureCraft, copyright the original contributors. MIT OR Apache-2.0; see packaged licenses.",
             });
             log::info!("Texune {} OpenHarmony workbench ready", env!("CARGO_PKG_VERSION"));
-            Ok(Box::new(App { app }))
+            Ok(Box::new(App { app, sample, initial_id }))
         }),
     )
     .map_err(|error| format!("Texune event loop failed: {error}"))
+}
+
+/// Bake the sample project on a worker so the UI thread reaches its first frame without waiting
+/// for it. `None` when no worker could start, leaving the small initial project in place.
+fn spawn_sample_bake() -> Option<Receiver<Result<Session, String>>> {
+    let (send, receive) = mpsc::channel();
+    let spawned = std::thread::Builder::new().name("texune-sample".into()).spawn(move || {
+        let sample =
+            texturecraft_engine::sample_session(256, 64).map_err(|error| format!("Cannot build the Texune sample project: {error}"));
+        if let Err(error) = send.send(sample) {
+            log::warn!("The Texune sample project was ready after the app had gone: {error}");
+        }
+    });
+    match spawned {
+        Ok(_) => Some(receive),
+        Err(error) => {
+            log::warn!("Cannot start the Texune sample worker ({error}); keeping the initial project");
+            None
+        }
+    }
 }
 
 fn install_logger() {
@@ -85,10 +105,42 @@ fn install_logger() {
 
 struct App {
     app: texturecraft_ui_egui::TextureCraftApp,
+    /// The worker baking the sample project; `None` once it was adopted or failed.
+    sample: Option<Receiver<Result<Session, String>>>,
+    /// The initial project's id: the sample replaces only this, never a project the user opened.
+    initial_id: u64,
+}
+
+impl App {
+    /// Adopt the sample project once the worker has it, unless the user has already replaced or
+    /// changed the initial project.
+    fn adopt_sample(&mut self) {
+        let Some(receive) = self.sample.as_ref() else { return };
+        let received = receive.try_recv();
+        match received {
+            Ok(Ok(sample)) => {
+                self.sample = None;
+                let session = &self.app.session;
+                if session.project_id == self.initial_id && !session.modified && session.path.is_none() {
+                    self.app.session.switch_to(sample);
+                }
+            }
+            Ok(Err(error)) => {
+                self.sample = None;
+                log::warn!("{error}");
+            }
+            Err(TryRecvError::Empty) => {}
+            Err(TryRecvError::Disconnected) => {
+                self.sample = None;
+                log::warn!("The Texune sample worker stopped without a result; keeping the initial project");
+            }
+        }
+    }
 }
 
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        self.adopt_sample();
         self.app.logic(ctx, frame);
     }
 
