@@ -87,9 +87,12 @@ pub(crate) fn start(ability: OpenHarmonyApp) -> Result<(), String> {
                 let services = services::build(&ability, &grants, &ctx, events, Some(cursor_pos), screen_pick, automation);
                 let mut app = PhotocraftApp::with_context(ctx.clone(), Session::new(), services);
                 app.background_jobs = true;
-                // OHOS has no OS title bar: keep the in-window title bar (File › Exit) that the
-                // unsaved-changes prompt hangs off. The pinned rev's equivalent of the old
-                // `custom_titlebar` is `Panels::menu_bar`, read in `ui_body` to draw it.
+                // OHOS has no OS title bar: the in-window title bar (File › Exit) that the
+                // unsaved-changes prompt hangs off must exist. The pinned rev makes this flag
+                // host-owned on purpose: `dock::apply_panels` keeps the host's value when it
+                // restores a saved layout, so a `menu_bar: false` stored by the desktop build does
+                // not hide the only title bar here. The user can still hide it from Workspace in
+                // this session; only a restart returns to the host's launching value.
                 app.ui.panels.menu_bar = true;
                 if let Some(receiver) = monitor {
                     app.services.read_displays = Some(Arc::new(display::detect_async));
