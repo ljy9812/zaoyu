@@ -114,14 +114,13 @@ struct App {
 impl App {
     /// Adopt the sample project once the worker has it, unless the user has already replaced or
     /// changed the initial project.
-    fn adopt_sample(&mut self) {
+    fn adopt_sample(&mut self, ctx: &egui::Context) {
         let Some(receive) = self.sample.as_ref() else { return };
         let received = receive.try_recv();
         match received {
             Ok(Ok(sample)) => {
                 self.sample = None;
-                let session = &self.app.session;
-                if session.project_id == self.initial_id && !session.modified && session.path.is_none() {
+                if adoptable(&self.app.session, self.initial_id) {
                     self.app.session.switch_to(sample);
                 }
             }
@@ -135,12 +134,23 @@ impl App {
                 log::warn!("The Texune sample worker stopped without a result; keeping the initial project");
             }
         }
+        if self.sample.is_some() {
+            // Keep polling while the worker bakes so adoption does not wait for the next input.
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
     }
+}
+
+/// Whether the finished sample may replace `session`: only the untouched initial project, never a
+/// project the user opened, edited or is still painting on (a stroke in progress leaves `modified`
+/// false until it commits, so it must be excluded explicitly).
+fn adoptable(session: &Session, initial_id: u64) -> bool {
+    session.project_id == initial_id && !session.modified && session.path.is_none() && !session.stroke_active()
 }
 
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
-        self.adopt_sample();
+        self.adopt_sample(ctx);
         self.app.logic(ctx, frame);
     }
 
@@ -159,5 +169,26 @@ impl eframe::App for App {
 
     fn auto_save_interval(&self) -> std::time::Duration {
         self.app.auto_save_interval()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// UT for the sample adoption predicate: only the untouched initial project is replaced.
+    #[test]
+    fn adoptable_only_for_the_untouched_initial_project() {
+        let mut session = Session::closed().expect("an empty session");
+        let id = session.project_id;
+        assert!(adoptable(&session, id), "the fresh initial project is replaced");
+        assert!(!adoptable(&session, id + 1), "a project the user opened is kept");
+
+        session.modified = true;
+        assert!(!adoptable(&session, id), "an edited project is kept");
+        session.modified = false;
+
+        session.path = Some("painted.tcraft".into());
+        assert!(!adoptable(&session, id), "an opened project is kept");
     }
 }
