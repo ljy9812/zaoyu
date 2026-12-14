@@ -120,7 +120,7 @@ impl App {
         match received {
             Ok(Ok(sample)) => {
                 self.sample = None;
-                if adoptable(&self.app.session, self.initial_id) {
+                if self.app.session.is_untouched_initial_project(self.initial_id) {
                     self.app.session.switch_to(sample);
                 }
             }
@@ -139,13 +139,6 @@ impl App {
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
     }
-}
-
-/// Whether the finished sample may replace `session`: only the untouched initial project, never a
-/// project the user opened, edited or is still painting on (a stroke in progress leaves `modified`
-/// false until it commits, so it must be excluded explicitly).
-fn adoptable(session: &Session, initial_id: u64) -> bool {
-    session.project_id == initial_id && !session.modified && session.path.is_none() && !session.stroke_active()
 }
 
 impl eframe::App for App {
@@ -178,20 +171,24 @@ mod tests {
 
     /// UT for the sample adoption predicate: only the untouched initial project is replaced.
     ///
+    /// The predicate itself is host-tested in `texturecraft-engine`
+    /// (`only_the_untouched_initial_project_is_adoptable`); this crate is `target_env = "ohos"`,
+    /// so this copy only runs for the OpenHarmony target.
+    ///
     /// The `!stroke_active()` clause stays structural: a live stroke's state is private and cannot
     /// be started here, so the active-stroke path is left to on-device acceptance.
     #[test]
     fn adoptable_only_for_the_untouched_initial_project() {
         let mut session = Session::closed().expect("an empty session");
         let id = session.project_id;
-        assert!(adoptable(&session, id), "the fresh initial project is replaced");
-        assert!(!adoptable(&session, id + 1), "a project the user opened is kept");
+        assert!(session.is_untouched_initial_project(id), "the fresh initial project is replaced");
+        assert!(!session.is_untouched_initial_project(id + 1), "a project the user opened is kept");
 
         session.modified = true;
-        assert!(!adoptable(&session, id), "an edited project is kept");
+        assert!(!session.is_untouched_initial_project(id), "an edited project is kept");
         session.modified = false;
 
         session.path = Some("painted.tcraft".into());
-        assert!(!adoptable(&session, id), "an opened project is kept");
+        assert!(!session.is_untouched_initial_project(id), "an opened project is kept");
     }
 }
