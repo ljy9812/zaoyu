@@ -177,6 +177,9 @@ mod tests {
     use super::*;
 
     /// UT for the sample adoption predicate: only the untouched initial project is replaced.
+    ///
+    /// The `!stroke_active()` clause stays structural: a live stroke's state is private and cannot
+    /// be started here, so the active-stroke path is left to on-device acceptance.
     #[test]
     fn adoptable_only_for_the_untouched_initial_project() {
         let mut session = Session::closed().expect("an empty session");
