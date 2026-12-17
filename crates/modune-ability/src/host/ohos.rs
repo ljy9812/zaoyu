@@ -88,6 +88,8 @@ pub(super) fn start(ability: OpenHarmonyApp) -> Result<(), String> {
         }
     }
     let icon = eframe::icon_data::from_png_bytes(ICON_PNG).map_err(|error| format!("Cannot decode the Modune icon: {error}"))?;
+    // Subscribe before surface creation so launch Wants (a file opened with Modune) reach the first frame.
+    let events = winit::platform::ohos::events::subscribe();
 
     // Settings::save writes to Settings::path(). Pin it in-process to the same application data
     // directory the session uses so saves never fall back to a sandboxed user config dir with EPERM.
@@ -128,8 +130,52 @@ pub(super) fn start(ability: OpenHarmonyApp) -> Result<(), String> {
             });
             app.load_prefs(cc.storage);
             log::info!("Modune OpenHarmony workbench ready");
-            Ok(Box::new(app))
+            Ok(Box::new(HostApp { app, events }))
         }),
     )
     .map_err(|error| error.to_string())
+}
+
+/// The upstream app plus the platform events the host handles for it.
+struct HostApp {
+    app: craft_anything_ui_egui::CraftApp,
+    events: std::sync::mpsc::Receiver<winit::platform::ohos::events::PlatformEvent>,
+}
+
+impl HostApp {
+    /// Open a file Modune was started with from another app's "open with".
+    fn open_wants(&mut self) {
+        for event in self.events.try_iter() {
+            if let winit::platform::ohos::events::PlatformEvent::Want { uri, .. } = event
+                && !uri.is_empty()
+            {
+                match winit::platform::ohos::drag_drop::file_path(&uri) {
+                    Some(path) => {
+                        log::info!("Opening {} from a Want", path.display());
+                        self.app.open_path(path);
+                    }
+                    None => log::warn!("Cannot resolve the opened file URI: {uri}"),
+                }
+            }
+        }
+    }
+}
+
+impl eframe::App for HostApp {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        self.open_wants();
+        self.app.ui(ui, frame);
+    }
+
+    fn raw_input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
+        self.app.raw_input_hook(ctx, input);
+    }
+
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        self.app.save(storage);
+    }
+
+    fn on_exit(&mut self) {
+        self.app.on_exit();
+    }
 }
