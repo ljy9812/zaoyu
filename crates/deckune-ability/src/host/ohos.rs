@@ -136,7 +136,7 @@ pub fn start(ability: OpenHarmonyApp) -> Result<(), String> {
             }
             app.open_backstage(deckcraft_ui_egui::backstage::Page::Home);
             log::info!("Deckune OpenHarmony workbench ready");
-            Ok(Box::new(App { app }))
+            Ok(Box::new(App { app, grants }))
         }),
     )
     .map_err(|error| error.to_string())
@@ -144,6 +144,23 @@ pub fn start(ability: OpenHarmonyApp) -> Result<(), String> {
 
 struct App {
     app: SlideApp,
+    grants: Arc<crate::host::files::Grants>,
+}
+
+impl App {
+    /// A file dropped on the window is authorized only for the drag itself; persist a read grant
+    /// for its URI so the recent entry recorded from the same drop still opens later (#12).
+    fn keep_dropped_file_grants(&self, input: &egui::RawInput) {
+        for file in &input.dropped_files {
+            let Some(uri) = winit::platform::ohos::drag_drop::file_uri(file.path()) else {
+                log::warn!("Deckune could not resolve the URI of a dropped file");
+                continue;
+            };
+            if let Err(error) = self.grants.persist(&[uri], false) {
+                log::warn!("Deckune could not keep read access to a dropped file: {error}");
+            }
+        }
+    }
 }
 
 impl eframe::App for App {
@@ -152,6 +169,7 @@ impl eframe::App for App {
     }
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
+        self.keep_dropped_file_grants(input);
         self.app.raw_input_hook(ctx, input);
     }
 
