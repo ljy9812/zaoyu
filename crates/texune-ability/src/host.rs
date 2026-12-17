@@ -14,6 +14,9 @@ pub(super) fn start(ability: openharmony_ability::OpenHarmonyApp) -> Result<(), 
         .map(PathBuf::from)
         .ok_or("Ability did not provide an application data directory")?;
     std::fs::create_dir_all(&directory).map_err(|error| format!("Cannot create Texune data directory: {error}"))?;
+    // UI settings (preferences, layout) live in ui.json here, written at once when a preference changes,
+    // so a force-stop does not lose them; the RON in eframe's storage is only read to migrate earlier runs
+    let _ = texturecraft_ui_egui::ui_state_store::FILE.set(directory.join("ui.json"));
 
     // Start on the small built-in project at once. Baking the sample (256×64) here held the UI
     // thread before its first frame and tripped the OpenHarmony ANR watchdog; a worker now bakes
