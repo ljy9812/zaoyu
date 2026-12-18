@@ -130,7 +130,8 @@ pub(super) fn start(ability: OpenHarmonyApp) -> Result<(), String> {
             });
             app.load_prefs(cc.storage);
             log::info!("Modune OpenHarmony workbench ready");
-            Ok(Box::new(HostApp { app, events }))
+            let (opening, opened) = std::sync::mpsc::channel();
+            Ok(Box::new(HostApp { app, events, opening, opened }))
         }),
     )
     .map_err(|error| error.to_string())
@@ -140,30 +141,47 @@ pub(super) fn start(ability: OpenHarmonyApp) -> Result<(), String> {
 struct HostApp {
     app: craft_anything_ui_egui::CraftApp,
     events: std::sync::mpsc::Receiver<winit::platform::ohos::events::PlatformEvent>,
+    /// Hands a Want's path from the worker that persisted its read grant to the UI thread.
+    opening: std::sync::mpsc::Sender<PathBuf>,
+    opened: std::sync::mpsc::Receiver<PathBuf>,
 }
 
 impl HostApp {
     /// Open a file Modune was started with from another app's "open with".
-    fn open_wants(&mut self) {
+    fn open_wants(&mut self, ctx: &egui::Context) {
         for event in self.events.try_iter() {
             if let winit::platform::ohos::events::PlatformEvent::Want { uri, .. } = event
                 && !uri.is_empty()
             {
-                match winit::platform::ohos::drag_drop::file_path(&uri) {
-                    Some(path) => {
-                        log::info!("Opening {} from a Want", path.display());
-                        self.app.open_path(path);
+                // A file URI is a permission grant, not only a path: persist and activate the read
+                // grant before opening it, as the file picker opening does. The file share call
+                // belongs on a worker, so the path comes back to the UI thread through `opened`.
+                let opening = self.opening.clone();
+                let ctx = ctx.clone();
+                winit::platform::ohos::task::spawn(async move {
+                    match winit::platform::ohos::file_access::persist_paths(std::slice::from_ref(&uri), false) {
+                        Ok(paths) => match paths.into_iter().next() {
+                            Some(path) => {
+                                let _ = opening.send(path);
+                            }
+                            None => log::warn!("The opened file URI resolved to no path: {uri}"),
+                        },
+                        Err(error) => log::warn!("Cannot resolve the opened file URI: {uri}: {error}"),
                     }
-                    None => log::warn!("Cannot resolve the opened file URI: {uri}"),
-                }
+                    ctx.request_repaint();
+                });
             }
+        }
+        for path in self.opened.try_iter() {
+            log::info!("Opening {} from a Want", path.display());
+            self.app.open_path(path);
         }
     }
 }
 
 impl eframe::App for HostApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        self.open_wants();
+        self.open_wants(ui.ctx());
         self.app.ui(ui, frame);
     }
 
