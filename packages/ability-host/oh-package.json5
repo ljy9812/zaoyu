@@ -6,17 +6,17 @@
   "license": "MIT OR Apache-2.0",
   "publish": false,
   "dependencies": {
-    "@ohos-rs/ability": "1.0.0-beta.5",
-    "@ohos-rs/ability-plugin-window": "1.0.0-beta.5",
-    "@ohos-rs/ability-plugin-clipboard": "1.0.0-beta.5",
-    "@ohos-rs/ability-plugin-url": "1.0.0-beta.5",
-    "@ohos-rs/ability-plugin-app-control": "1.0.0-beta.5",
-    "@ohos-rs/ability-plugin-permission": "1.0.0-beta.5",
-    "@ohos-rs/ability-plugin-menu": "1.0.0-beta.5",
-    "@ohos-rs/ability-plugin-notification": "1.0.0-beta.5",
-    "@ohos-rs/ability-plugin-process": "1.0.0-beta.5",
-    "@ohos-rs/ability-plugin-system-state": "1.0.0-beta.5",
-    "@ohos-rs/ability-plugin-accessibility": "1.0.0-beta.5",
-    "@ohos-rs/ability-plugin-files": "https://github.com/harmony-contrib/openharmony-ability.git#cb5b4b35f559566eb58a306f344c12daf741a839&path:plugins/files"
+    "@ohos-rs/ability": "https://github.com/ljy9812/openharmony-ability.git#10320778560ee5a8f4ddb720ab5ec7f98997f5d2&path:native_ability",
+    "@ohos-rs/ability-plugin-window": "https://github.com/ljy9812/openharmony-ability.git#4e4548ba131a67a4cd7bd50f18b10ee0fc880767&path:plugins/window",
+    "@ohos-rs/ability-plugin-clipboard": "https://github.com/ljy9812/openharmony-ability.git#4e4548ba131a67a4cd7bd50f18b10ee0fc880767&path:plugins/clipboard",
+    "@ohos-rs/ability-plugin-url": "https://github.com/ljy9812/openharmony-ability.git#4e4548ba131a67a4cd7bd50f18b10ee0fc880767&path:plugins/url",
+    "@ohos-rs/ability-plugin-app-control": "https://github.com/ljy9812/openharmony-ability.git#4e4548ba131a67a4cd7bd50f18b10ee0fc880767&path:plugins/app-control",
+    "@ohos-rs/ability-plugin-permission": "https://github.com/ljy9812/openharmony-ability.git#4e4548ba131a67a4cd7bd50f18b10ee0fc880767&path:plugins/permission",
+    "@ohos-rs/ability-plugin-menu": "https://github.com/ljy9812/openharmony-ability.git#4e4548ba131a67a4cd7bd50f18b10ee0fc880767&path:plugins/menu",
+    "@ohos-rs/ability-plugin-notification": "https://github.com/ljy9812/openharmony-ability.git#4e4548ba131a67a4cd7bd50f18b10ee0fc880767&path:plugins/notification",
+    "@ohos-rs/ability-plugin-process": "https://github.com/ljy9812/openharmony-ability.git#4e4548ba131a67a4cd7bd50f18b10ee0fc880767&path:plugins/process",
+    "@ohos-rs/ability-plugin-system-state": "https://github.com/ljy9812/openharmony-ability.git#4e4548ba131a67a4cd7bd50f18b10ee0fc880767&path:plugins/system-state",
+    "@ohos-rs/ability-plugin-accessibility": "https://github.com/ljy9812/openharmony-ability.git#4e4548ba131a67a4cd7bd50f18b10ee0fc880767&path:plugins/accessibility",
+    "@ohos-rs/ability-plugin-files": "https://github.com/ljy9812/openharmony-ability.git#4e4548ba131a67a4cd7bd50f18b10ee0fc880767&path:plugins/files"
   }
 }

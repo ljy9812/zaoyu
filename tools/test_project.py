@@ -119,6 +119,23 @@ class PackageVerificationTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "full commit revision"):
             project.Project("debug", 2)
 
+    def test_accepts_fork_git_dependency(self):
+        fork = self.app["sourceRepository"].replace("harmony-contrib/", "ljy9812/")
+        (self.root / "Cargo.toml").write_text(
+            '[workspace.dependencies]\nexample-engine = { git = "' + fork
+            + '", rev = "' + self.revision + '" }\n')
+        runner = project.Project("debug", 2)
+        self.assertEqual(runner.sources["editor"]["sourceRepository"], fork)
+        self.assertEqual(runner.sources["editor"]["sourceRevision"], self.revision)
+        self.assertEqual(runner.native_provenance("editor")["sourceRepository"], fork)
+
+    def test_rejects_unrelated_git_repository(self):
+        (self.root / "Cargo.toml").write_text(
+            '[workspace.dependencies]\nexample-engine = { git = "https://github.com/other/example.git", rev = "'
+            + self.revision + '" }\n')
+        with self.assertRaisesRegex(RuntimeError, "upstream or fork Git URL"):
+            project.Project("debug", 2)
+
     def test_rejects_another_products_crate_mapping(self):
         catalog = self.root / "config/apps.json"
         catalog.write_text(catalog.read_text().replace("editor-ability", "another-ability"))

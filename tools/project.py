@@ -50,16 +50,23 @@ class Project:
             if app["nativeCrate"] != f"{product}-ability":
                 raise RuntimeError(f"{product} must use its own native crate: {product}-ability")
             revisions = set()
+            repositories = set()
+            upstream = app["sourceRepository"]
+            fork = upstream.replace("https://github.com/harmony-contrib/", "https://github.com/ljy9812/")
             for name in app["upstreamCrates"]:
                 dependency = dependencies[name]
                 revision = dependency.get("rev", "")
-                if (dependency.get("git") != app["sourceRepository"] or "path" in dependency
+                repository = dependency.get("git", "")
+                if (repository not in (upstream, fork) or "path" in dependency
                         or len(revision) != 40 or any(char not in "0123456789abcdef" for char in revision)):
-                    raise RuntimeError(f"{name} must use the upstream Git URL and a full commit revision")
+                    raise RuntimeError(f"{name} must use the upstream or fork Git URL and a full commit revision")
                 revisions.add(revision)
+                repositories.add(repository)
             if len(revisions) != 1:
                 raise RuntimeError(f"{app['upstreamName']} crates must use the same Git revision")
-            self.sources[product] = {"sourceRepository": app["sourceRepository"],
+            if len(repositories) != 1:
+                raise RuntimeError(f"{app['upstreamName']} crates must use the same Git repository")
+            self.sources[product] = {"sourceRepository": repositories.pop(),
                                      "sourceRevision": revisions.pop()}
 
     def run(self, args: list[str], *, cwd: Path = ROOT, capture: bool = False) -> str:
@@ -71,6 +78,9 @@ class Project:
 
     def arkdown(self) -> str:
         local = ROOT / "node_modules/.bin/arkdown"
+        if os.name == "nt" and local.with_name("arkdown.cmd").is_file():
+            # Windows npm exposes a .cmd shim; the POSIX shim is not executable.
+            local = local.with_name("arkdown.cmd")
         found = str(local) if local.is_file() else shutil.which("arkdown")
         if not found:
             raise RuntimeError("arkdown is missing; run npm ci first")

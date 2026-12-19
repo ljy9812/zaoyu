@@ -4,6 +4,6 @@
   "publish": false,
   "dependencies": {
     "@richerfu/ability-host": "file:../../packages/ability-host",
-    "@ohos-rs/ability": "1.0.0-beta.5"
+    "@ohos-rs/ability": "https://github.com/ljy9812/openharmony-ability.git#10320778560ee5a8f4ddb720ab5ec7f98997f5d2&path:native_ability"
   }
 }
